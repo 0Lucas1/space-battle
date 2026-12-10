@@ -374,7 +374,12 @@ function startBossWarning(){
   state = "bossWarning";
   ui.warn.style.display = "grid";
   AudioSys.alarm();
-  setTimeout(() => { ui.warn.style.display = "none"; if(state === "bossWarning"){ state = "playing"; spawnBoss(); } }, 1500);
+  const finishWarning = () => {
+    if(state !== "bossWarning") return;
+    if(paused){ setTimeout(finishWarning, 250); return; }
+    ui.warn.style.display = "none"; state = "playing"; spawnBoss();
+  };
+  setTimeout(finishWarning, 1500);
 }
 /* ---------- 5) CHEFÕES VARIADOS (a cada 5 ondas) — MAIS DIFÍCEIS ---------- */
 /* Chefões reforçados: MUITA mais vida (escala forte por onda e por nº do chefão),
@@ -504,8 +509,8 @@ function playerShoot(){
 /* ---------- ENTRADA: arrastar (celular/mouse) + WASD/setas ---------- */
 let dragging = false, dragX = 0;
 function pointerPos(e){ const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
-cv.addEventListener("pointerdown", e => { AudioSys.ensure(); dragging = true; const p = pointerPos(e); dragX = p.x; if(player && state==="playing") player.x = p.x; cv.setPointerCapture(e.pointerId); });
-cv.addEventListener("pointermove", e => { if(!dragging || !player) return; const p = pointerPos(e); player.x = p.x; player.y = Math.max(H*.45, Math.min(H-36, p.y - 46)); dragX = p.x; });
+cv.addEventListener("pointerdown", e => { AudioSys.ensure(); if(state!=="playing" || paused || !player){ dragging = false; return; } dragging = true; const p = pointerPos(e); dragX = p.x; player.x = p.x; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener("pointermove", e => { if(!dragging || !player || state!=="playing" || paused) return; const p = pointerPos(e); player.x = p.x; player.y = Math.max(H*.45, Math.min(H-36, p.y - 46)); dragX = p.x; });
 cv.addEventListener("pointerup", () => dragging = false);
 cv.addEventListener("pointercancel", () => dragging = false);
 window.addEventListener("keydown", e => { keys[e.key.toLowerCase()] = true; if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(e.key.toLowerCase())) e.preventDefault(); });
@@ -1038,7 +1043,7 @@ soundBtn.addEventListener("click", () => {
 pauseBtn.addEventListener("click", () => {
   if(state !== "playing" && state !== "bossWarning") return;
   paused = !paused; syncPauseIcon();
-  if(paused) AudioSys.stopMusic(); else if(!AudioSys.isMuted()) AudioSys.startMusic();
+  if(paused){ dragging = false; for(const k in keys) keys[k] = false; AudioSys.stopMusic(); } else if(!AudioSys.isMuted()) AudioSys.startMusic();
 });
 document.getElementById("startBtn").addEventListener("click", startGame);
 document.getElementById("againBtn").addEventListener("click", startGame);
